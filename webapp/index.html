@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Pong Game</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: black;
+      overflow: hidden;
+      font-family: 'Segoe UI', sans-serif;
+    }
+
+    canvas {
+      display: block;
+      margin: auto;
+      background: #111;
+    }
+
+    #menu {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(20, 20, 20, 0.95);
+      border-radius: 16px;
+      padding: 30px;
+      box-shadow: 0 0 30px rgba(255,255,255,0.1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      z-index: 10;
+      color: white;
+      animation: fadeIn 1s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translate(-50%, -60%); }
+      to { opacity: 1; transform: translate(-50%, -50%); }
+    }
+
+    #user-info {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    #user-info img {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 2px solid white;
+      object-fit: cover;
+    }
+
+    .btn {
+      background: #1e1e1e;
+      color: white;
+      border: 1px solid #444;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .btn:hover {
+      background: #333;
+    }
+
+    #score {
+      position: absolute;
+      top: 10px;
+      width: 100%;
+      text-align: center;
+      color: white;
+      font-size: 24px;
+      z-index: 5;
+      user-select: none;
+      pointer-events: none;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="score">0 : 0</div>
+  <canvas id="game"></canvas>
+
+  <div id="menu">
+    <div id="user-info">
+      <img id="avatar" src="" alt="avatar" />
+      <span id="username"></span>
+    </div>
+    <button class="btn" onclick="startSinglePlayer()">Начать игру в одиночку</button>
+    <button class="btn" onclick="alert('Мультиплеер будет позже')">Начать игру с другом</button>
+  </div>
+
+  <script src="pong.js"></script>
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreDisplay = document.getElementById("score");
+    const menu = document.getElementById("menu");
+
+    let width, height;
+    let paddleWidth = 10;
+    let paddleHeight = 80;
+    let paused = false;
+    let score = { left: 0, right: 0 };
+    let paddleLeft = {}, paddleRight = {}, ball = {};
+
+    function resizeCanvas() {
+      canvas.width = width = window.innerWidth;
+      canvas.height = height = window.innerHeight;
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function resetBall() {
+      ball = {
+        x: width / 2,
+        y: height / 2,
+        dx: Math.random() > 0.5 ? 4 : -4,
+        dy: (Math.random() - 0.5) * 6,
+        radius: 10
+      };
+    }
+
+    function resetGame() {
+      paddleLeft.y = height / 2 - paddleHeight / 2;
+      paddleRight.y = height / 2 - paddleHeight / 2;
+      score.left = 0;
+      score.right = 0;
+      updateScore();
+      resetBall();
+    }
+
+    function updateScore() {
+      scoreDisplay.textContent = `${score.left} : ${score.right}`;
+    }
+
+    document.addEventListener("mousemove", (e) => {
+      let rect = canvas.getBoundingClientRect();
+      paddleLeft.y = e.clientY - rect.top - paddleHeight / 2;
+    });
+
+    document.addEventListener("touchmove", (e) => {
+      if (e.touches.length > 0) {
+        let touch = e.touches[0];
+        let rect = canvas.getBoundingClientRect();
+        paddleLeft.y = touch.clientY - rect.top - paddleHeight / 2;
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space") paused = !paused;
+      if (e.key.toLowerCase() === "r") {
+        resetGame();
+        paused = false;
+      }
+    });
+
+    function draw() {
+      if (!paused) {
+        ctx.clearRect(0, 0, width, height);
+
+        ball.x += ball.dx;
+        ball.y += ball.dy;
+
+        if (ball.y - ball.radius <= 0 || ball.y + ball.radius >= height) {
+          ball.dy *= -1;
+          playBounceSound();
+        }
+
+        if (ball.x - ball.radius <= paddleWidth &&
+            ball.y >= paddleLeft.y &&
+            ball.y <= paddleLeft.y + paddleHeight) {
+          ball.dx *= -1;
+          ball.x = paddleWidth + ball.radius;
+          playBounceSound();
+        }
+
+        if (ball.x + ball.radius >= width - paddleWidth &&
+            ball.y >= paddleRight.y &&
+            ball.y <= paddleRight.y + paddleHeight) {
+          ball.dx *= -1;
+          ball.x = width - paddleWidth - ball.radius;
+          playBounceSound();
+        }
+
+        if (ball.x < 0) {
+          score.right++;
+          updateScore();
+          resetBall();
+        }
+        if (ball.x > width) {
+          score.left++;
+          updateScore();
+          resetBall();
+        }
+
+        if (ball.y > paddleRight.y + paddleHeight / 2) paddleRight.y += 3;
+        else paddleRight.y -= 3;
+
+        paddleRight.y = Math.max(0, Math.min(height - paddleHeight, paddleRight.y));
+        paddleLeft.y = Math.max(0, Math.min(height - paddleHeight, paddleLeft.y));
+
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, paddleLeft.y, paddleWidth, paddleHeight);
+        ctx.fillRect(width - paddleWidth, paddleRight.y, paddleWidth, paddleHeight);
+
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    function startSinglePlayer() {
+      menu.style.display = "none";
+      scoreDisplay.style.display = "block";
+      paused = false;
+      resetGame();
+      draw();
+    }
+  </script>
+</body>
+</html>
